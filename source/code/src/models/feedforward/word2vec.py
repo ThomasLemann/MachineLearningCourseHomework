@@ -40,46 +40,37 @@ class BinaryIndexTree:
     def __call__(self, context_word):
         device = context_word.device
         context_word = context_word.detach().cpu().view(-1).tolist()
-        fallback_batch_size = len(context_word)
-        # Fallback code for this task: keeps the notebook runnable before the method is solved.
-        fallback = {
-            'path': torch.zeros(
-                fallback_batch_size,
-                self.max_path_length,
-                dtype=torch.long,
-                device=device,
-            ),
-            'targets': torch.zeros(
-                fallback_batch_size,
-                self.max_path_length,
-                dtype=torch.float32,
-                device=device,
-            ),
+
+        paths = []
+        targets_list = []
+        for idx in context_word:
+            path, targets = self.path_and_targets(idx)
+            paths.append(path)
+            targets_list.append(targets)
+
+        return {
+            'path': torch.tensor(paths, dtype=torch.long, device=device),
+            'targets': torch.tensor(targets_list, dtype=torch.float32, device=device),
             'mask': torch.ones(
-                fallback_batch_size,
-                self.max_path_length,
+                (len(context_word), self.max_path_length),
                 dtype=torch.float32,
                 device=device,
             ),
         }
 
-        ## YOUR CODE HERE
-        return fallback
-
 
 class HierarchicalSoftmax(torch.nn.Module):
     def __init__(self, embedding_dim, vocab_size):
         super().__init__()
-        # Fallback code for this task: creates a valid but deliberately weak decoder.
+        ## YOUR CODE HERE
+
         self.embedding_dim = int(embedding_dim)
         self.targets = BinaryIndexTree(vocab_size)
         self.decoder = torch.nn.Embedding(
             self.targets.num_internal_nodes,
             self.embedding_dim,
         )
-        torch.nn.init.zeros_(self.decoder.weight)
-
-        ## YOUR CODE HERE
+        torch.nn.init.normal_(self.decoder.weight, mean=0.0, std=0.02)
 
     @property
     def num_internal_nodes(self):
@@ -90,87 +81,82 @@ class HierarchicalSoftmax(torch.nn.Module):
         return self.targets.max_path_length
 
     def forward(self, embedding, target_word):
+        ## YOUR CODE HERE
+
         target_tensors = self.targets(target_word)
-        node_vectors = self.decoder(target_tensors['path'])
-        fallback_logits = torch.einsum('bd,bld->bl', embedding, node_vectors) * 0.0
-        fallback_probabilities = torch.sigmoid(fallback_logits)
-        fallback_target_probabilities = torch.where(
-            target_tensors['targets'].bool(),
-            fallback_probabilities,
-            1.0 - fallback_probabilities,
+        path = target_tensors['path']
+        targets = target_tensors['targets']
+        mask = target_tensors['mask']
+
+        node_vectors = self.decoder(path)  # (batch_size, max_path_length, embedding_dim)
+        logits = torch.einsum('bd,bld->bl', embedding, node_vectors)
+        probabilities = torch.sigmoid(logits)
+        target_probabilities = torch.where(
+            targets.bool(),
+            probabilities,
+            1.0 - probabilities,
         )
-        fallback_total_probability = fallback_target_probabilities.prod(dim=1)
-        fallback_per_node_loss = F.binary_cross_entropy_with_logits(
-            fallback_logits,
-            target_tensors['targets'],
+        total_probability = target_probabilities.prod(dim=1)
+        per_node_loss = F.binary_cross_entropy_with_logits(
+            logits,
+            targets,
             reduction='none',
         )
-        fallback_per_word_loss = (fallback_per_node_loss * target_tensors['mask']).sum(dim=1)
-        # Fallback code for this task: returns valid tensors from neutral probabilities.
-        fallback = {
-            **target_tensors,
-            'logits': fallback_logits,
-            'probabilities': fallback_probabilities,
-            'target_probabilities': fallback_target_probabilities,
-            'total_probability': fallback_total_probability,
-            'per_node_loss': fallback_per_node_loss,
-            'per_word_loss': fallback_per_word_loss,
-            'loss': fallback_per_word_loss.mean(),
-        }
+        per_word_loss = (per_node_loss * mask).sum(dim=1)
+        loss = per_word_loss.mean()
 
-        ## YOUR CODE HERE
-        return fallback
+        return {
+            **target_tensors,
+            'logits': logits,
+            'probabilities': probabilities,
+            'target_probabilities': target_probabilities,
+            'total_probability': total_probability,
+            'per_node_loss': per_node_loss,
+            'per_word_loss': per_word_loss,
+            'loss': loss,
+        }
 
 
 class Word2Vec(torch.nn.Module):
     def __init__(self, vocab_size, embedding_dim):
         super().__init__()
         # Fallback code for this task: creates valid modules with weak zero embeddings.
+        ## YOUR CODE HERE
+
         self.vocab_size = int(vocab_size)
         self.embedding_dim = int(embedding_dim)
         self.encoder = torch.nn.Embedding(self.vocab_size, self.embedding_dim)
-        torch.nn.init.zeros_(self.encoder.weight)
         self.hierarchical_softmax = HierarchicalSoftmax(
             self.embedding_dim,
             self.vocab_size,
         )
         self.decoder = self.hierarchical_softmax.decoder
         self.num_internal_nodes = self.hierarchical_softmax.num_internal_nodes
-
-        ## YOUR CODE HERE
+        torch.nn.init.normal_(self.encoder.weight, mean=0.0, std=0.02)
 
 
     def forward(self, batch):
+        ## YOUR CODE HERE
+
         center_word = batch['data']['center_word']
         embedding = self.encoder(center_word)
         batch['signals'] = {
             'embedding': embedding,
         }
         batch['postprocessed'] = {}
-        if 'context_word' in batch['data']:
-            target_tensors = self.hierarchical_softmax.targets(batch['data']['context_word'])
-            fallback_logits = torch.zeros_like(target_tensors['targets'])
-            fallback_probabilities = torch.sigmoid(fallback_logits)
-            fallback_target_probabilities = torch.where(
-                target_tensors['targets'].bool(),
-                fallback_probabilities,
-                1.0 - fallback_probabilities,
-            )
-            fallback_per_node_loss = F.binary_cross_entropy_with_logits(
-                fallback_logits,
-                target_tensors['targets'],
-                reduction='none',
-            )
-            fallback_per_word_loss = (fallback_per_node_loss * target_tensors['mask']).sum(dim=1)
-            batch['data'].update(target_tensors)
-            batch['signals']['logits'] = fallback_logits
-            batch['signals']['probabilities'] = fallback_probabilities
-            batch['signals']['target_probabilities'] = fallback_target_probabilities
-            batch['signals']['total_probability'] = fallback_target_probabilities.prod(dim=1)
-            batch['signals']['loss'] = fallback_per_word_loss.mean()
-            batch['postprocessed']['targets'] = (fallback_probabilities >= 0.5).long()
-        # Fallback code for this task: fills the batch with neutral predictions.
-        fallback = batch
 
-        ## YOUR CODE HERE
-        return fallback
+        if 'context_word' in batch['data']:
+            hs_out = self.hierarchical_softmax(embedding, batch['data']['context_word'])
+            for key in ('path', 'targets', 'mask'):
+                batch['data'][key] = hs_out[key]
+            for key in (
+                    'logits',
+                    'probabilities',
+                    'target_probabilities',
+                    'total_probability',
+                    'loss',
+            ):
+                batch['signals'][key] = hs_out[key]
+            batch['postprocessed']['targets'] = (hs_out['probabilities'] >= 0.5).long()
+
+        return batch

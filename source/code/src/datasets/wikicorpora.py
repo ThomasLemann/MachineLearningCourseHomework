@@ -16,6 +16,29 @@ class SkipGramDataset:
         self.pairs = [(0, 0)]
 
         ## YOUR CODE HERE
+        normalized_tokens = [
+            tok for tok in self._tokenize(corpus)
+            if len(tok) >= 2
+        ]
+        self.tokens = normalized_tokens
+
+        counts = Counter(self.tokens)
+        vocab_items = sorted(
+            ((word, cnt) for word, cnt in counts.items() if cnt >= self.min_count),
+            key=lambda item: (-item[1], item[0]),
+        )
+
+        self.vocab = [word for word, _ in vocab_items]
+        self.word_to_index = {word: idx for idx, word in enumerate(self.vocab)}
+        self.index_to_word = {idx: word for idx, word in enumerate(self.vocab)}
+        self.word_counts = {word: cnt for word, cnt in vocab_items}
+
+        indexed_tokens = [
+            self.word_to_index[tok]
+            for tok in self.tokens
+            if tok in self.word_to_index
+        ]
+        self.pairs = self._make_pairs(indexed_tokens, self.window_size)
 
     def _tokenize(self, corpus):
         text = ' '.join(corpus) if isinstance(corpus, (list, tuple)) else str(corpus)

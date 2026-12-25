@@ -169,7 +169,7 @@ def _empty_loss_totals(losses):
 
 
 def _compute_losses(losses, batch):
-    signal = next(iter(batch['signals'].values()))
+    #signal = next(iter(batch['signals'].values()))
     '''results = {
         loss_name: signal.sum() * 0
         for loss_name in losses
@@ -218,16 +218,23 @@ def _finalize_loss_totals(loss_totals):
 
 
 def _update_metric_totals(metric_totals, metrics, batch):
-    
-    batch_size = batch['data']['image'].shape[0]
+    data = batch['data']
+    if 'image' in data:
+        batch_size = data['image'].shape[0]
+    elif 'center_word' in data:
+        batch_size = data['center_word'].shape[0]
+    else:
+        batch_size = next(v.shape[0] for v in data.values() if hasattr(v, 'shape'))
+
     for metric_name, metric_fn in metrics.items():
         metric_value = metric_fn(batch)
         if isinstance(metric_value, tuple):
-            metric_value = metric_value[0]
-        metric_totals[metric_name]['enumerator'] += _number(metric_value) * batch_size
-        metric_totals[metric_name]['denominator'] += batch_size
-        #pass
-        ## YOUR CODE HERE
+            correct, total = metric_value
+            metric_totals[metric_name]['enumerator'] += _number(correct)
+            metric_totals[metric_name]['denominator'] += _number(total)
+        else:
+            metric_totals[metric_name]['enumerator'] += _number(metric_value) * batch_size
+            metric_totals[metric_name]['denominator'] += batch_size
 
 
 def _finalize_metric_totals(metric_totals):

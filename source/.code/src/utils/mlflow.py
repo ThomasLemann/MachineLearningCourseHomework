@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 from urllib.parse import urlparse
 from urllib.request import urlopen
 import subprocess
@@ -141,6 +142,10 @@ class MLflowRunLogger:
             self.client.log_param(self.run_id, key, str(value))
 
     def log_metric(self, name, value, step=None):
+        if hasattr(value, 'detach'):
+            value = value.detach()
+        if hasattr(value, 'item'):
+            value = value.item()
         self.client.log_metric(self.run_id, name, float(value), step=step)
 
     def log_figure(self, figure, artifact_path):
@@ -239,12 +244,19 @@ def prepare_mlflow_logger(
         return NoOpMLflowLogger()
 
     tracking_dir = Path(tracking_dir).resolve()
-    _mlflow.set_tracking_uri(tracking_dir.as_uri())
+    tracking_uri = os.environ.get('MLFLOW_TRACKING_URI')
+    if not tracking_uri:
+        tracking_uri = 'sqlite:///mlflow.db'
+    _mlflow.set_tracking_uri(tracking_uri)
+
     _mlflow.set_experiment(experiment_name)
-    ui_is_running = ensure_mlflow_ui(
-        tracking_dir=tracking_dir,
-        ui_base_url=ui_base_url,
-    )
+    if tracking_uri.startswith('file:'):
+        ui_is_running = ensure_mlflow_ui(
+            tracking_dir=tracking_dir,
+            ui_base_url=ui_base_url,
+        )
+    else:
+        ui_is_running = False
     if _mlflow.active_run() is not None:
         _mlflow.end_run()
     run = _mlflow.start_run(run_name=run_name)
@@ -254,7 +266,7 @@ def prepare_mlflow_logger(
         _display_markdown(f'[Open MLflow run with graphs]({logger.url})')
     else:
         _display_markdown(
-            f'MLflow could not start the UI automatically. Runs are stored locally in `{tracking_dir}`.'
+            f'MLflow UI is unavailable. Runs are stored at `{tracking_uri}`.'
         )
     return logger
 
