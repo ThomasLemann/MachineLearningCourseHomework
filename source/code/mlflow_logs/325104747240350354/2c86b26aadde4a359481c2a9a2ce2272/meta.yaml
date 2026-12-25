@@ -1,0 +1,14 @@
+artifact_uri: file:///home/morozov-mikhail/PycharmProjects/Mathematics%20for%20Deep%20Learning/source/code/mlflow_logs/325104747240350354/2c86b26aadde4a359481c2a9a2ce2272/artifacts
+end_time: 1797855196323
+entry_point_name: ''
+experiment_id: '325104747240350354'
+lifecycle_stage: active
+run_id: 2c86b26aadde4a359481c2a9a2ce2272
+run_name: word2vec_hsoftmax_training
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1797855195885
+status: 3
+tags: []
+user_id: morozov-mikhail

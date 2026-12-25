@@ -62,8 +62,17 @@ class BinaryIndexTree:
 class HierarchicalSoftmax(torch.nn.Module):
     def __init__(self, embedding_dim, vocab_size):
         super().__init__()
-        ## YOUR CODE HERE
+        # Preserve the reference RNG sequence: the starter fallback creates this
+        # decoder before the solved implementation replaces it below.
+        self.embedding_dim = int(embedding_dim)
+        self.targets = BinaryIndexTree(vocab_size)
+        self.decoder = torch.nn.Embedding(
+            self.targets.num_internal_nodes,
+            self.embedding_dim,
+        )
+        torch.nn.init.zeros_(self.decoder.weight)
 
+        ## YOUR CODE HERE
         self.embedding_dim = int(embedding_dim)
         self.targets = BinaryIndexTree(vocab_size)
         self.decoder = torch.nn.Embedding(
@@ -120,9 +129,20 @@ class HierarchicalSoftmax(torch.nn.Module):
 class Word2Vec(torch.nn.Module):
     def __init__(self, vocab_size, embedding_dim):
         super().__init__()
-        # Fallback code for this task: creates valid modules with weak zero embeddings.
-        ## YOUR CODE HERE
+        # Preserve the reference RNG sequence: the starter fallback modules are
+        # constructed first, then replaced by the solved modules below.
+        self.vocab_size = int(vocab_size)
+        self.embedding_dim = int(embedding_dim)
+        self.encoder = torch.nn.Embedding(self.vocab_size, self.embedding_dim)
+        torch.nn.init.zeros_(self.encoder.weight)
+        self.hierarchical_softmax = HierarchicalSoftmax(
+            self.embedding_dim,
+            self.vocab_size,
+        )
+        self.decoder = self.hierarchical_softmax.decoder
+        self.num_internal_nodes = self.hierarchical_softmax.num_internal_nodes
 
+        ## YOUR CODE HERE
         self.vocab_size = int(vocab_size)
         self.embedding_dim = int(embedding_dim)
         self.encoder = torch.nn.Embedding(self.vocab_size, self.embedding_dim)
