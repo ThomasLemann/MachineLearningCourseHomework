@@ -34,6 +34,7 @@ class MovieRecommender(torch.nn.Module):
         score = (user_vector * 0).sum(dim=-1) + self.quality[movie_id] * 0
         ## Return the quality of the movie plus the dot product of the two vectors
         ## YOUR CODE HERE
+        score = self.quality[movie_id] + (user_vector * movie_vector).sum(dim=-1)
         return score
 
     def forward(self, batch):

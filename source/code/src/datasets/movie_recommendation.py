@@ -179,6 +179,12 @@ class PairwiseMovieDataset(torch.utils.data.Dataset):
             ## for every two movies of this user whose ratings differ by at
             ## least margin
             ## YOUR CODE HERE
+            for positive_movie_id, positive_rating in user_ratings:
+                for negative_movie_id, negative_rating in user_ratings:
+                    if negative_movie_id == positive_movie_id:
+                        continue
+                    if (positive_rating - negative_rating) >= margin:
+                        user_pairs.append((user_id, positive_movie_id, negative_movie_id))
             if max_pairs_per_user is not None and len(user_pairs) > max_pairs_per_user:
                 user_pairs = rng.sample(user_pairs, max_pairs_per_user)
             self.samples.extend(user_pairs)
@@ -187,6 +193,7 @@ class PairwiseMovieDataset(torch.utils.data.Dataset):
         res = 32
         ## Return the number of pairs
         ## YOUR CODE HERE
+        res = self.samples.__len__()
         return res
 
     def __getitem__(self, index):
@@ -197,4 +204,10 @@ class PairwiseMovieDataset(torch.utils.data.Dataset):
         }
         ## Return the pair with this index as a dict of torch.long tensors
         ## YOUR CODE HERE
+        user_id, positive_movie_id, negative_movie_id = self.samples[index]
+        sample = {
+            'user_id': torch.tensor(user_id, dtype=torch.long),
+            'positive_movie_id': torch.tensor(positive_movie_id, dtype=torch.long),
+            'negative_movie_id': torch.tensor(negative_movie_id, dtype=torch.long),
+        }
         return sample
