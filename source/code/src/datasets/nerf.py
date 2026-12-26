@@ -62,6 +62,16 @@ class NeRFRayDataset(Dataset):
         ## - rotate it by the pose (directions = R @ camera_direction), make it unit length;
         ## - every ray of a view starts at the camera position, the pose's translation.
         ## YOUR CODE HERE
+        ## YOUR CODE HERE
+        camera_directions = torch.stack(
+            [(columns - self.width / 2) / focal,
+             -(rows - self.height / 2) / focal,
+             -torch.ones_like(rows)],
+            dim=-1,
+        )
+        directions = torch.einsum('vij,hwj->vhwi', poses[:, :3, :3], camera_directions)
+        directions = directions / directions.norm(dim=-1, keepdim=True)
+        origins = poses[:, :3, 3][:, None, None, :].expand(n_views, self.height, self.width, 3)
         self.origins = origins.reshape(-1, 3)
         self.directions = directions.reshape(-1, 3)
 
