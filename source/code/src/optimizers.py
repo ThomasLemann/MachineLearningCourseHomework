@@ -45,7 +45,7 @@ class GradientDescent(Optimizer):
     """``param <- param - lr * grad``."""
 
     def update(self, param, grad, state):
-        pass
+        param.sub_(self.lr * grad)
         ## YOUR CODE HERE
 
 
@@ -65,6 +65,8 @@ class Momentum(Optimizer):
             state['velocity'] = torch.zeros_like(param)
         velocity = state['velocity']
         ## YOUR CODE HERE
+        velocity.mul_(self.beta).add_(grad)
+        param.sub_(self.lr * velocity)
 
 
 class AdaGrad(Optimizer):
@@ -74,7 +76,7 @@ class AdaGrad(Optimizer):
     ``param <- param - lr * grad / (sqrt(squares) + eps)``.
     """
 
-    def __init__(self, params, lr, eps=1.0e-10):
+    def __init__(self, params, lr, eps=1.0e-12):
         super().__init__(params, lr)
         self.eps = eps
 
@@ -83,6 +85,8 @@ class AdaGrad(Optimizer):
             state['squares'] = torch.zeros_like(param)
         squares = state['squares']
         ## YOUR CODE HERE
+        squares += grad ** 2
+        param -= (self.lr * grad / (squares.sqrt() + self.eps))
 
 
 class Adam(Optimizer):
@@ -108,6 +112,11 @@ class Adam(Optimizer):
         state['step'] += 1
         step, mean, square = state['step'], state['mean'], state['square']
         ## YOUR CODE HERE
+        mean.mul_(self.beta1).add_(grad, alpha=1.0 - self.beta1)
+        square.mul_(self.beta2).addcmul_(grad, grad, value=1.0 - self.beta2)
+        mean_hat = mean / (1.0 - self.beta1 ** step)
+        square_hat = square / (1.0 - self.beta2 ** step)
+        param.sub_(self.lr * mean_hat / (square_hat.sqrt() + self.eps))
 
 
 class Lion(Optimizer):
@@ -126,6 +135,8 @@ class Lion(Optimizer):
             state['mean'] = torch.zeros_like(param)
         mean = state['mean']
         ## YOUR CODE HERE
+        param.sub_(self.lr * (self.beta1 * mean + (1.0 - self.beta1) * grad).sign())
+        mean.mul_(self.beta2).add_(grad, alpha=1.0 - self.beta2)
 
 
 def orthogonalize(matrix, steps=5, eps=1.0e-7):
@@ -171,6 +182,8 @@ class Muon(Optimizer):
         mean = state['mean']
         scale = max(1.0, param.shape[0] / param.shape[1]) ** 0.5
         ## YOUR CODE HERE
+        mean.mul_(self.beta).add_(grad, alpha=1 - self.beta)
+        param.sub_(self.lr * scale * orthogonalize(mean))
 
 
 class Lookahead:
@@ -207,6 +220,7 @@ class Lookahead:
             return
         for fast, slow in self.slow.items():
             ## YOUR CODE HERE
+            slow.add_(fast - slow, alpha=self.alpha)
             fast.copy_(slow)
 
 
@@ -239,7 +253,7 @@ class WeightAverage:
     def step(self):
         self.optimizer.step()
         for param, average in self.averages.items():
-            pass
+            average.mul_(self.decay).add_(param, alpha=1.0 - self.decay)
             ## YOUR CODE HERE
 
     @contextlib.contextmanager
@@ -285,6 +299,7 @@ class ReduceLROnPlateau:
             self.bad_epochs += 1
         if self.bad_epochs > self.patience:
             ## YOUR CODE HERE
+            self.optimizer.lr *= self.factor
             self.bad_epochs = 0
 
 

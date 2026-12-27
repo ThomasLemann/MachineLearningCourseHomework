@@ -81,7 +81,7 @@ class AdaGrad(Optimizer):
     ``param <- param - lr * grad / (sqrt(squares) + eps)``.
     """
 
-    def __init__(self, params, lr, eps=1.0e-10):
+    def __init__(self, params, lr, eps=1.0e-12):
         super().__init__(params, lr)
         self.eps = eps
 
