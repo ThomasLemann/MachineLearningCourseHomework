@@ -33,6 +33,19 @@ def initialize_(network, method, std=1.0, bound=1.0, generator=None):
             continue
         fan_in = layer.in_features
         ## YOUR CODE HERE
+        with torch.no_grad():
+            if layer.bias is not None:
+                layer.bias.zero_()
+            if method == 'zeros':
+                layer.weight.zero_()
+            elif method == 'normal':
+                layer.weight.normal_(0.0, std, generator=generator)
+            elif method == 'uniform':
+                layer.weight.uniform_(-bound, bound, generator=generator)
+            elif method == 'he_normal':
+                layer.weight.normal_(0.0, math.sqrt(2.0 / fan_in), generator=generator)
+            elif method == 'he_uniform':
+                layer.weight.uniform_(-math.sqrt(6 / fan_in), math.sqrt(6 / fan_in), generator=generator)
 
 
 @torch.no_grad()
