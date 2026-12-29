@@ -37,14 +37,18 @@ class Standardizer:
 
     def fit(self, values):
         ## YOUR CODE HERE
+        self.mean = torch.mean(values, dim=0)
+        self.std = torch.std(values, dim=0)
         return self
 
     def transform(self, values):
         ## YOUR CODE HERE
+        values = (values - self.mean) / self.std
         return values
 
     def inverse_transform(self, values):
         ## YOUR CODE HERE
+        values = values * self.std + self.mean
         return values
 
 

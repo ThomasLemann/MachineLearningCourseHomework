@@ -229,9 +229,12 @@ def _update_metric_totals(metric_totals, metrics, batch):
     for metric_name, metric_fn in metrics.items():
         metric_value = metric_fn(batch)
         if isinstance(metric_value, tuple):
-            correct, total = metric_value
-            metric_totals[metric_name]['enumerator'] += _number(correct)
-            metric_totals[metric_name]['denominator'] += _number(total)
+            enumerator, denominator = metric_value
+            # Keep tensor accumulation for sum/count metrics. Converting each
+            # batch sum to a Python float first changes rounding of large
+            # totals such as squared error.
+            metric_totals[metric_name]['enumerator'] += enumerator
+            metric_totals[metric_name]['denominator'] += denominator
         else:
             metric_totals[metric_name]['enumerator'] += _number(metric_value) * batch_size
             metric_totals[metric_name]['denominator'] += batch_size
