@@ -35,13 +35,20 @@ class VariationalLinear(torch.nn.Module):
         output = F.linear(signal, self.mu, self.bias)
         ## Add the noise: sqrt(variance) * eps, eps from torch.randn_like
         ## YOUR CODE HERE
-        return output
+        sigma_sq = self.sigma().pow(2)
+        variance = F.linear(signal.pow(2), sigma_sq)
+        eps = torch.randn_like(output)
+        return output + variance.clamp(min=0.0).sqrt() * eps
 
     def kl(self):
         result = self.mu.sum() * 0
         ## KL(N(mu, sigma^2) || N(0, s^2)) = log(s / sigma)
         ##     + (sigma^2 + mu^2) / (2 s^2) - 1/2, summed over the weights
         ## YOUR CODE HERE
+        sigma = self.sigma()
+        prior_std = self.prior_std
+        prior_var = prior_std ** 2
+        result = (torch.log(prior_std / sigma) + (sigma.pow(2) + self.mu.pow(2)) / (2.0 * prior_var) - 0.5).sum()
         return result
 
 
