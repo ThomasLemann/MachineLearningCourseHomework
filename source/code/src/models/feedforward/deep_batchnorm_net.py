@@ -38,13 +38,20 @@ class BatchNorm(torch.nn.Module):
         reduce_dims = [0] + list(range(2, signal.ndim))
 
         if self.training:
-            pass
+            mean = signal.mean(dim=reduce_dims, keepdim=True)
+            var = (signal - mean).pow(2).mean(dim=reduce_dims, keepdim=True)
+
+            with torch.no_grad():
+                self.running_mean.mul_(self.beta).add_(mean, alpha=1 - self.beta)
+                self.running_var.mul_(self.beta).add_(var, alpha=1 - self.beta)
+
+            signal = (signal - mean) / (var.sqrt() + self.eps)
             ## Normalize with the batch mean and the batch variance
             ## (mean of squared deviations), then update running_mean and
             ## running_var in place, without gradients
             ## YOUR CODE HERE
         else:
-            pass
+            signal = (signal - self.running_mean) / (self.running_var.sqrt() + self.eps)
             ## Normalize with running_mean and running_var
             ## YOUR CODE HERE
 
@@ -55,16 +62,17 @@ class Residual(torch.nn.Module):
     def __init__(self, module):
         super().__init__()
         ## YOUR CODE HERE
+        self.module = module
 
     def forward(self, signal):
-        ## YOUR CODE HERE
+        ## YOUR CODE
 
-        return signal
+        return signal + self.module(signal)
 
 
 class Bottleneck(torch.nn.Module):
     def __init__(
-            self, 
+            self,
             in_channels,
             prenormalization=torch.nn.Identity,
             postnormalization=torch.nn.Identity,
@@ -76,9 +84,19 @@ class Bottleneck(torch.nn.Module):
         self.block = torch.nn.Identity()
 
         ## YOUR CODE HERE
+        self.block = torch.nn.Sequential(
+            prenormalization(),
+            torch.nn.Linear(in_channels, in_channels // compression, **kwargs),
+            postnormalization(),
+            activation(),
+            prenormalization(),
+            torch.nn.Linear(in_channels // compression, in_channels, **kwargs),
+            postnormalization(),
+        )
 
     def forward(self, signal):
         ## YOUR CODE HERE
+        signal = self.block(signal)
 
         return signal
 
@@ -99,6 +117,12 @@ class DeepFullyConnectedNet(torch.nn.Module):
         self.decoder = torch.nn.Identity()
 
         ## YOUR CODE HERE
+        self.encoder = torch.nn.Sequential(
+            torch.nn.Linear(dim_input, dim_embed)
+        )
+        blocks = [block(dim_embed) for _ in range(n_blocks)]
+        self.blocks = torch.nn.Sequential(*blocks)
+        self.decoder = torch.nn.Linear(dim_embed, dim_output)
         # Define the encoder, the blocks and the decoder
 
 
@@ -127,6 +151,7 @@ class DeepFullyConnectedNet(torch.nn.Module):
         signal = batch['signals']['output']
 
         ## YOUR CODE HERE
+        signal = signal.argmax(dim=1)
 
         # Put the processed result into the batch
         batch['postprocessed'] = {'class': signal}
