@@ -18,6 +18,9 @@ class Dropout(torch.nn.Module):
 
     def forward(self, signal):
         ## YOUR CODE HERE
+        if self.training and self.p > 0.0:
+            mask = torch.rand(signal.shape, generator=self.generator) >= self.p
+            return signal * mask.to(dtype=signal.dtype) / (1 - self.p)
         return signal
 
 
